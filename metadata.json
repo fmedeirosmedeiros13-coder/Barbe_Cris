@@ -1,0 +1,8 @@
+{
+  "name": "Barbearia Cristiano",
+  "description": "Sistema de agendamento online completo para a Barbearia Cristiano, com login de cliente, escolha de horários, perfil dos barbeiros e pagamento integrado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
