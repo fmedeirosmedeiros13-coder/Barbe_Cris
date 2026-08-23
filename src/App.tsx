@@ -99,7 +99,11 @@ export default function App() {
     // 2. Sync Shop Settings from Firestore with auto-seeding
     const unsubConfig = onSnapshot(doc(db, 'shop_config', 'main'), async (snapshot) => {
       if (snapshot.exists()) {
-        setShopConfig(snapshot.data() as typeof shopConfig);
+        const data = snapshot.data();
+        setShopConfig(prev => ({
+          ...prev,
+          ...data
+        }));
       } else {
         try {
           await setDoc(doc(db, 'shop_config', 'main'), shopConfig);
