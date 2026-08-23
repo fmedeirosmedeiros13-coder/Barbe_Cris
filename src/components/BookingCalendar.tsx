@@ -11,7 +11,6 @@ import {
   ChevronRight,
   ShieldAlert
 } from 'lucide-react';
-import { SERVICES, TIME_SLOTS } from '../data';
 import { Service, Barber, Appointment } from '../types';
 
 interface BookingCalendarProps {
@@ -23,9 +22,17 @@ interface BookingCalendarProps {
     time: string;
   }) => void;
   barbers: Barber[];
+  services?: Service[];
+  slotInterval?: number;
 }
 
-export default function BookingCalendar({ existingAppointments, onBookingComplete, barbers }: BookingCalendarProps) {
+export default function BookingCalendar({ 
+  existingAppointments, 
+  onBookingComplete, 
+  barbers,
+  services = [],
+  slotInterval = 40
+}: BookingCalendarProps) {
   const [step, setStep] = useState(1);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedBarber, setSelectedBarber] = useState<Barber | null>(null);
@@ -33,6 +40,25 @@ export default function BookingCalendar({ existingAppointments, onBookingComplet
   // Date selection states
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedTime, setSelectedTime] = useState<string>('');
+
+  const generateTimeSlots = (interval: number) => {
+    const slots: string[] = [];
+    let currentMinutes = 9 * 60; // 09:00
+    const endMinutes = 20 * 60; // 20:00
+    
+    // Safety check to prevent infinite loops if interval is 0 or negative
+    const stepInterval = interval > 0 ? interval : 40;
+
+    while (currentMinutes + stepInterval <= endMinutes) {
+      const hours = Math.floor(currentMinutes / 60);
+      const mins = currentMinutes % 60;
+      slots.push(`${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`);
+      currentMinutes += stepInterval;
+    }
+    return slots;
+  };
+
+  const dynamicTimeSlots = generateTimeSlots(slotInterval);
   
   // Active calendar navigation date
   const [viewDate, setViewDate] = useState<Date>(() => new Date());
@@ -213,7 +239,7 @@ export default function BookingCalendar({ existingAppointments, onBookingComplet
         {step === 1 && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-2.5">
-              {SERVICES.map((service) => (
+              {services.map((service) => (
                 <button
                   key={service.id}
                   onClick={() => setSelectedService(service)}
@@ -373,7 +399,7 @@ export default function BookingCalendar({ existingAppointments, onBookingComplet
 
               {/* Horizontal Scroll Time List like the design */}
               <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none snap-x">
-                {TIME_SLOTS.map((slot) => {
+                {dynamicTimeSlots.map((slot) => {
                   const isBooked = bookedSlots.includes(slot);
                   const isTimeSelected = selectedTime === slot;
 

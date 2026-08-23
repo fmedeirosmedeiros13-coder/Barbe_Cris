@@ -28,6 +28,7 @@ export default function App() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [isAddBarberOpen, setIsAddBarberOpen] = useState(false);
 
   // Shop Settings configuration
@@ -37,7 +38,8 @@ export default function App() {
     phone: '(11) 99999-8888',
     whatsapp: '(11) 99999-8888',
     instagram: '@barbeariacristiano',
-    workingHours: 'Terça a Sábado: 09h às 20h'
+    workingHours: 'Terça a Sábado: 09h às 20h',
+    slotInterval: 40
   });
   
   // Navigation & Active Section Tabs
@@ -60,6 +62,16 @@ export default function App() {
     } catch (e) {
       console.error('Error updating shop config in Firestore:', e);
       triggerToast('Erro ao salvar as configurações.');
+    }
+  };
+
+  const handleUpdateService = async (updatedService: Service) => {
+    try {
+      await setDoc(doc(db, 'services', updatedService.id), updatedService);
+      triggerToast(`Serviço "${updatedService.name}" atualizado com sucesso!`);
+    } catch (e) {
+      console.error('Error updating service in Firestore:', e);
+      triggerToast('Erro ao atualizar duração ou preço.');
     }
   };
   
@@ -131,6 +143,26 @@ export default function App() {
           }
         } catch (e) {
           console.error('Error seeding reviews:', e);
+        }
+      }
+    });
+
+    // 4.5. Sync Services from Firestore with auto-seeding
+    const unsubServices = onSnapshot(collection(db, 'services'), async (snapshot) => {
+      if (!snapshot.empty) {
+        const list: Service[] = [];
+        snapshot.forEach((doc) => {
+          list.push(doc.data() as Service);
+        });
+        list.sort((a, b) => a.id.localeCompare(b.id));
+        setServices(list);
+      } else {
+        try {
+          for (const s of SERVICES) {
+            await setDoc(doc(db, 'services', s.id), s);
+          }
+        } catch (e) {
+          console.error('Error seeding services:', e);
         }
       }
     });
@@ -238,6 +270,7 @@ export default function App() {
       unsubBarbers();
       unsubReviews();
       unsubApps();
+      unsubServices();
     };
   }, []);
 
@@ -618,6 +651,8 @@ export default function App() {
                 existingAppointments={appointments}
                 onBookingComplete={handleBookingStart}
                 barbers={barbers}
+                services={services}
+                slotInterval={shopConfig.slotInterval || 40}
               />
 
               {/* REVIEWS LIST DISPLAY SECTION */}
@@ -782,6 +817,8 @@ export default function App() {
                 onLogout={handleLogout}
                 shopConfig={shopConfig}
                 onUpdateShopConfig={handleUpdateShopConfig}
+                services={services}
+                onUpdateService={handleUpdateService}
               />
             </motion.div>
           )}

@@ -20,5 +20,10 @@ service cloud.firestore {
     match /reviews/{document} {
       allow read, write: if true;
     }
+
+    // Rules for services
+    match /services/{document} {
+      allow read, write: if true;
+    }
   }
 }

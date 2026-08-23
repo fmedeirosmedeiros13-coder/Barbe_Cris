@@ -23,6 +23,7 @@ interface DashboardProps {
     whatsapp: string;
     instagram: string;
     workingHours: string;
+    slotInterval?: number;
   };
   onUpdateShopConfig?: (newConfig: {
     name: string;
@@ -31,7 +32,10 @@ interface DashboardProps {
     whatsapp: string;
     instagram: string;
     workingHours: string;
+    slotInterval: number;
   }) => void;
+  services?: Service[];
+  onUpdateService?: (updatedService: Service) => void;
 }
 
 export default function Dashboard({
@@ -42,7 +46,9 @@ export default function Dashboard({
   onLeaveReview,
   onLogout,
   shopConfig,
-  onUpdateShopConfig
+  onUpdateShopConfig,
+  services = [],
+  onUpdateService
 }: DashboardProps) {
   const [activeTab, setActiveTab] = useState<'my_bookings' | 'loyalty' | 'admin_panel'>('my_bookings');
   const [adminSubTab, setAdminSubTab] = useState<'appointments' | 'finance' | 'settings'>('appointments');
@@ -57,6 +63,7 @@ export default function Dashboard({
   const [shopWhatsapp, setShopWhatsapp] = useState(shopConfig?.whatsapp || '(11) 99999-8888');
   const [shopInstagram, setShopInstagram] = useState(shopConfig?.instagram || '@barbeariacristiano');
   const [shopHours, setShopHours] = useState(shopConfig?.workingHours || 'Terça a Sábado: 09h às 20h');
+  const [slotInterval, setSlotInterval] = useState(shopConfig?.slotInterval || 40);
 
   // Keep form synced with shopConfig updates
   React.useEffect(() => {
@@ -67,6 +74,7 @@ export default function Dashboard({
       setShopWhatsapp(shopConfig.whatsapp);
       setShopInstagram(shopConfig.instagram);
       setShopHours(shopConfig.workingHours);
+      setSlotInterval(shopConfig.slotInterval || 40);
     }
   }, [shopConfig]);
 
@@ -80,6 +88,7 @@ export default function Dashboard({
         whatsapp: shopWhatsapp.trim(),
         instagram: shopInstagram.trim(),
         workingHours: shopHours.trim(),
+        slotInterval: Number(slotInterval),
       });
     }
   };
@@ -757,7 +766,8 @@ export default function Dashboard({
 
           {/* SUBTAB: SETTINGS */}
           {adminSubTab === 'settings' && (
-            <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-lg">
+            <>
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-lg">
               <div className="px-5 py-4 bg-neutral-950 border-b border-neutral-850 flex justify-between items-center">
                 <div>
                   <h4 className="text-sm font-bold text-white tracking-wide">Dados Operacionais da Barbearia</h4>
@@ -871,6 +881,29 @@ export default function Dashboard({
                       />
                     </div>
                   </div>
+
+                  {/* Interval between cuts (slotInterval) */}
+                  <div className="space-y-1.5 md:col-span-2">
+                    <label className="block text-xs font-bold text-neutral-400 uppercase tracking-wider">
+                      Intervalo Geral entre Cortes (Para Novos Agendamentos)
+                    </label>
+                    <div className="relative">
+                      <Clock className="absolute left-3 top-3 w-4 h-4 text-amber-500" />
+                      <select
+                        value={slotInterval}
+                        onChange={(e) => setSlotInterval(Number(e.target.value))}
+                        className="w-full pl-9 pr-8 py-2 bg-neutral-950 border border-neutral-800 rounded-lg text-xs font-semibold text-white focus:outline-none focus:border-amber-500 transition appearance-none"
+                      >
+                        <option value={15}>15 minutos</option>
+                        <option value={20}>20 minutos</option>
+                        <option value={30}>30 minutos</option>
+                        <option value={40}>40 minutos</option>
+                        <option value={45}>45 minutos</option>
+                        <option value={50}>50 minutos</option>
+                        <option value={60}>60 minutos</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-neutral-850">
@@ -884,9 +917,128 @@ export default function Dashboard({
                 </div>
               </form>
             </div>
-          )}
+
+            {/* Configuração de Serviços & Duração dos Cortes */}
+            <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-lg mt-6">
+              <div className="px-5 py-4 bg-neutral-950 border-b border-neutral-850 flex justify-between items-center">
+                <div>
+                  <h4 className="text-sm font-bold text-white tracking-wide">Configuração de Serviços & Duração dos Cortes</h4>
+                  <p className="text-[10px] text-neutral-400 mt-0.5">Altere a duração de execução e o preço cobrado por cada corte ou serviço</p>
+                </div>
+                <div className="p-1.5 bg-amber-500/10 text-amber-500 rounded-lg">
+                  <Scissors className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div className="p-6 space-y-4 divide-y divide-neutral-850">
+                {services.length === 0 ? (
+                  <p className="text-xs text-neutral-500 text-center py-4">Nenhum serviço disponível.</p>
+                ) : (
+                  services.map((service) => (
+                    <ServiceRow 
+                      key={service.id} 
+                      service={service} 
+                      onUpdateService={onUpdateService} 
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+          </>
+        )}
         </div>
       )}
+    </div>
+  );
+}
+
+function ServiceRow({ 
+  service, 
+  onUpdateService 
+}: { 
+  key?: string;
+  service: Service; 
+  onUpdateService?: (updatedService: Service) => void; 
+}) {
+  const [price, setPrice] = useState(service.price);
+  const [duration, setDuration] = useState(service.duration);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Sync if service updates from parent
+  React.useEffect(() => {
+    setPrice(service.price);
+    setDuration(service.duration);
+  }, [service]);
+
+  const handleSave = async () => {
+    if (!onUpdateService) return;
+    setIsSaving(true);
+    try {
+      onUpdateService({
+        ...service,
+        price: Number(price),
+        duration: Number(duration)
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col md:flex-row md:items-center justify-between py-4 first:pt-0 last:pb-0 gap-4">
+      <div className="flex-1 min-w-0">
+        <h5 className="text-xs font-bold text-white uppercase tracking-wider">{service.name}</h5>
+        <p className="text-[10px] text-neutral-400 mt-1 line-clamp-1">{service.description}</p>
+      </div>
+      
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Price Input */}
+        <div className="w-24">
+          <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-widest mb-1">Preço (R$)</span>
+          <input
+            type="number"
+            step="0.01"
+            value={price}
+            onChange={(e) => setPrice(Number(e.target.value))}
+            className="w-full px-2.5 py-1.5 bg-neutral-950 border border-neutral-800 rounded-lg text-xs font-bold text-white focus:outline-none focus:border-amber-500 transition"
+          />
+        </div>
+
+        {/* Duration Selection Dropdown */}
+        <div className="w-32">
+          <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-widest mb-1">Duração</span>
+          <select
+            value={duration}
+            onChange={(e) => setDuration(Number(e.target.value))}
+            className="w-full px-2.5 py-1.5 bg-neutral-950 border border-neutral-800 rounded-lg text-xs font-bold text-white focus:outline-none focus:border-amber-500 transition"
+          >
+            <option value={15}>15 minutos</option>
+            <option value={20}>20 minutos</option>
+            <option value={30}>30 minutos</option>
+            <option value={40}>40 minutos</option>
+            <option value={45}>45 minutos</option>
+            <option value={50}>50 minutos</option>
+            <option value={60}>60 minutos</option>
+            <option value={80}>80 minutos</option>
+            <option value={90}>90 minutos</option>
+            <option value={120}>120 minutos</option>
+          </select>
+        </div>
+
+        <div className="pt-4 md:pt-0">
+          <button
+            onClick={handleSave}
+            disabled={isSaving || (price === service.price && duration === service.duration)}
+            className={`px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-wider rounded-lg transition-all ${
+              price === service.price && duration === service.duration
+                ? 'bg-neutral-950 text-neutral-600 border border-neutral-850 cursor-not-allowed'
+                : 'bg-amber-500 hover:bg-amber-600 text-neutral-950 shadow-md shadow-amber-500/5'
+            }`}
+          >
+            {isSaving ? 'Salvando...' : 'Atualizar'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
