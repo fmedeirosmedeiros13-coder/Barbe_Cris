@@ -151,23 +151,27 @@ export default function App() {
       }
     });
 
-    // 4.5. Sync Services from Firestore with auto-seeding
+    // 4.5. Sync Services from Firestore with auto-seeding & recovery of missing services
     const unsubServices = onSnapshot(collection(db, 'services'), async (snapshot) => {
-      if (!snapshot.empty) {
-        const list: Service[] = [];
-        snapshot.forEach((doc) => {
-          list.push(doc.data() as Service);
-        });
-        list.sort((a, b) => a.id.localeCompare(b.id));
-        setServices(list);
-      } else {
+      const list: Service[] = [];
+      snapshot.forEach((doc) => {
+        list.push(doc.data() as Service);
+      });
+
+      const currentIds = new Set(list.map(s => s.id));
+      const missingServices = SERVICES.filter(s => !currentIds.has(s.id));
+
+      if (missingServices.length > 0) {
         try {
-          for (const s of SERVICES) {
+          for (const s of missingServices) {
             await setDoc(doc(db, 'services', s.id), s);
           }
         } catch (e) {
-          console.error('Error seeding services:', e);
+          console.error('Error seeding missing services:', e);
         }
+      } else {
+        list.sort((a, b) => a.id.localeCompare(b.id));
+        setServices(list);
       }
     });
 
